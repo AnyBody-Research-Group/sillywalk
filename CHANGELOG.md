@@ -7,12 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Added a draft JOSS paper, documentation, an offline synthetic workflow with reproducibility tests, contributor guidance, citation metadata, and issue templates.
-- Corrected Fourier coefficient output construction to return one row while preserving the pandas or Polars backend, including Polars 2.0.
-- Reject missing PCA eigenvectors or eigenvalues when loading model data, and isolate notebook persistence tests in temporary directories.
-- Replace the notebook's obsolete model-export call with a collected `write_anyscript` regression using temporary output. Add an opt-in Windows AnyBody Console load test; real loading requires a usable license and access to the configured license server.
-- Add trusted default-branch Windows CI selecting the latest available Console and AnyPyTools with the current AMMR 4 beta revision. Keep the committed local environment for reproduction and retain only generated-model, numeric and version evidence as artifacts. Workflow execution and successful licensed loading remain pending.
-- Add the confirmed software author's ORCID and document the linked Zenodo release archive without assigning an anticipated DOI.
+- **Added:** JOSS paper (`paper.md`, `paper.bib`), Zensical documentation site (`docs/`), offline synthetic example (`examples/synthetic_workflow.py`), `CONTRIBUTING.md`, `CITATION.cff`, and GitHub issue templates.
+- **Added:** Windows GitHub Actions workflow (`.github/workflows/anybody.yml`) and `anybody`-marked pytest integration test (`tests/test_anybody_load.py`) to verify generated model loading in AnyBody Console with AMMR 4 beta.
+- **Fixed:** `compute_fourier_coefficients` now reliably returns a one-row DataFrame preserving the pandas or Polars backend (including Polars 2.0).
+- **Fixed:** `PCAPredictor.from_pca_data` rejects archives missing `pca_eigenvectors` or `pca_eigenvalues`; isolated persistence tests to temporary directories.
 
 ## [1.3.0] - 2026-05-03
 

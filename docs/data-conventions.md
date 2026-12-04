@@ -2,27 +2,22 @@
 
 ## Predictor tables
 
-`PCAPredictor` takes an eager, named dataframe, such as a pandas or Polars
-dataframe. Each row is one observation and each column is one feature. A row
-might represent a trial, a participant summary or a simulated case. The
-software does not infer which of these it is.
+`PCAPredictor` takes an eager pandas or Polars DataFrame where each row is one
+observation and each column is one feature. For motion datasets, convert each
+complete cycle to one row of Fourier coefficients and join it with the
+corresponding scalar features.
 
-For time-series workflows, convert each complete cycle to one row of Fourier
-coefficients, then join the corresponding scalars. Do not pass a long table of
-timestamps as if each timestamp were an independent participant.
+| Aspect                | Convention                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Column names          | Exact, case-sensitive strings. Prediction constraints must match columns in `pca_columns`.                                       |
+| Training values       | Complete, finite numbers in selected columns. Missing training entries are not imputed automatically.                            |
+| Units                 | Keep units consistent across training data, constraints, and outputs. No unit conversion is performed.                           |
+| IDs and categories    | Exclude subject IDs, trial labels, and encoded categories from the fitted table. Numeric codes are treated as continuous values. |
+| Low-variance columns  | Excluded by the variance screen and returned at their training means. They cannot be constrained.                                |
+| Non-numeric columns   | Converted to `NaN` during numeric screening and returned as `NaN` in predictions.                                                |
+| DataFrame constraints | Pass a mapping or a single-row DataFrame to `predict`. Multi-row DataFrames only read the first row.                             |
 
-| Input                            | Convention                                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Column names                     | Exact, case-sensitive strings. Prediction constraints must name selected PCA columns.                        |
-| Numeric training values          | Complete, finite values. No automatic imputation of selected features.                                       |
-| Units                            | Consistent across training, constraints and outputs. The predictor does not convert units.                   |
-| Identifiers and categories       | Keep metadata separately. Numeric category codes are treated as continuous quantities.                       |
-| Constant or low-variance columns | Excluded according to screening thresholds and returned at their training means. They cannot be constrained. |
-| Nonnumeric columns               | Replaced internally by NaN for numeric reductions and returned as NaN, not their original text.              |
-| Prediction input dataframe       | Exactly one row intended. The current converter uses the first row, rather than providing batch prediction.  |
-
-A NumPy matrix alone has no column names and is not a supported constructor
-input. Wrap it in a dataframe:
+Bare NumPy arrays do not carry column names, so wrap them in a DataFrame first:
 
 ```python
 import numpy as np
@@ -35,59 +30,42 @@ model = PCAPredictor(table, n_components=1)
 prediction = model.predict({"Height": 1.75})
 ```
 
-Do not interpret encoded `Sex`, activity labels or subject numbers as supported
-categorical modeling. A continuous PCA prediction of such a column can be
-fractional. A variable called `Stature` is not automatically equivalent to
-`Height`, and centimetres are not converted to metres.
-
-For the [shared ANSUR adaptation](external-data.md#shared-ansur-adaptation),
-select documented continuous measurements explicitly. Exclude identifiers,
-revision metadata, acquisition fields and encoded categories even when some
-are stored as numbers. A model-conditioned anthropometric profile does not
-guarantee interpolation within observed ranges or membership of the source
-population.
-
 ## Periodic signal tables
 
-`compute_fourier_coefficients` takes one uniformly sampled cycle per column,
-with rows in phase order. Every column supplied is transformed. Exclude
-timestamps, phase columns and metadata before calling it.
+`compute_fourier_coefficients` expects one uniformly sampled cycle per column,
+ordered by phase. Every column in the input DataFrame is transformed, so drop
+time, phase, and metadata columns beforehand.
 
-The function does not use a time coordinate, resample, filter or align cycles.
-If samples cover one period `T`, use the phase grid `j/N` for
-`j=0,...,N-1`. The corresponding time grid is `T*j/N`. Omit a duplicated final
-endpoint. Frequency is a separate scalar, `freq=1/T`, measured in cycles per
-second (Hz), not angular frequency in radians per second.
+If a cycle has period `T` and `N` samples, sample on the endpoint-exclusive
+phase grid `j / N` for `j = 0, ..., N - 1` (time grid `T * j / N`), without
+repeating the final point. Store cycle frequency separately as `freq = 1 / T` in
+Hz (cycles per second).
 
-The retained representation is:
+The returned coefficients follow:
 
 ```text
-x(phase) = a0 + sum_j [aj*cos(2*pi*j*phase) + bj*sin(2*pi*j*phase)]
+x(phase) = a0 + sum_j [a_j * cos(2 * pi * j * phase) + b_j * sin(2 * pi * j * phase)]
 ```
 
-Here `j` starts at 1. `a0` is the mean, not twice the mean. The sine sign follows
-the positive-sine convention in this equation. There is no emitted `b0`.
-`n_modes=6` means the constant and harmonics 1 through 5, for 11 columns per
-input signal when enough FFT bins are available.
+for `j >= 1`. Here `a0` is the signal mean and the sine terms use the positive
+sign convention. There is no `b0` column. With `n_modes=6`, the function emits
+`a0` through `a5` and `b1` through `b5` (11 columns per input signal, capped by
+available FFT bins). Coefficients keep the units of the input signal (for
+AnyBody measures, typically radians for angles and metres for translations).
 
-Coefficients have the same units as the original signal. Angular AnyBody
-measures normally use radians and translations metres. Check the actual target
-measure instead of assuming a unit from its name.
+For even sample counts `N`, the current FFT scaling doubles the Nyquist bin, so
+keep `n_modes <= N // 2` unless you have verified reconstruction at the highest
+frequency.
 
-For even sample counts, the current FFT scaling also doubles the Nyquist
-coefficient. Avoid retaining that highest bin (keep `n_modes <= N/2`) unless
-you have explicitly checked reconstruction. The tutorial uses only low
-harmonics, well below Nyquist.
+## Column names for the default AnyScript template
 
-## Names for the built-in AnyScript template
+`compute_fourier_coefficients` appends `_a0`, `_a1`, ... and `_b1`, ... to each
+input column name without rewriting prefixes. `write_anyscript` groups those
+suffixes and renders `AnyKinEqFourierDriver` blocks for keys starting with
+`DOF:`.
 
-The coefficient calculator appends `_a0`, `_a1`, ... and `_b1`, ... to the
-original column name. It does not add a `DOF:` prefix or rewrite AnyBody paths.
-The exporter groups these suffixes, and its built-in template renders drivers
-only for groups with the exact prefix `DOF:`.
-
-Use a path relative to `Main.HumanModel.BodyModel`, with an explicit
-`.Pos[index]` suffix to select a component:
+Use measure paths relative to `Main.HumanModel.BodyModel` with an explicit
+`.Pos[index]` component suffix:
 
 ```text
 DOF:Interface.Right.KneeFlexion.Pos[0]_a0
@@ -95,23 +73,19 @@ DOF:Interface.Right.KneeFlexion.Pos[0]_a1
 DOF:Interface.Right.KneeFlexion.Pos[0]_b1
 ```
 
-The template renders the reference
-`Main.HumanModel.BodyModel.Interface.Right.KneeFlexion` and
-`MeasureOrganizer = {0}`. Providing the full
-`Main.HumanModel.BodyModel...` path currently duplicates that prefix.
+The default template prepends `Main.HumanModel.BodyModel.` to produce
+`Main.HumanModel.BodyModel.Interface.Right.KneeFlexion` with
+`MeasureOrganizer = {0}`. Including `Main.HumanModel.BodyModel.` in the key
+name duplicates that prefix.
 
-These names illustrate the export contract, not a guarantee that the measure
-exists in every AMMR release. Verify target paths in your own model.
+| Scalar key in default template                        | Target in AnyScript                                  |
+| ----------------------------------------------------- | ---------------------------------------------------- |
+| `Height`                                              | `Main.HumanModel.Anthropometrics.BodyHeight` (m)     |
+| `Weight`                                              | `Main.HumanModel.Anthropometrics.BodyMass` (kg)      |
+| `freq`                                                | Cycle frequency in Hz, rendered as `Period = 1/freq` |
+| `Main.HumanModel.Anthropometrics.SegmentDimensions.*` | Segment dimensions (m)                               |
+| `Main.ModelSetup.TrialSpecificData.*`                 | Trial-specific values                                |
+| `Main.ModelSetup.SubjectSpecificData.*`               | Subject-specific values                              |
 
-| Scalar key recognized by the default template         | Meaning                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| `Height`                                              | `Main.HumanModel.Anthropometrics.BodyHeight`, conventionally m           |
-| `Weight`                                              | `Main.HumanModel.Anthropometrics.BodyMass`, conventionally kg            |
-| `freq`                                                | Positive cycle frequency in Hz, used to render `Period=1/freq`           |
-| `Main.HumanModel.Anthropometrics.SegmentDimensions.*` | Named segment dimensions, conventionally m                               |
-| `Main.ModelSetup.TrialSpecificData.*`                 | Named trial-specific values, with units defined by the receiving model   |
-| `Main.ModelSetup.SubjectSpecificData.*`               | Named subject-specific values, with units defined by the receiving model |
-
-Other scalar keys are available to a custom template but are not automatically
-rendered by the default template. For example, `omega`, `Bodyweight` and
-`Stature` are not aliases for `freq`, `Weight` and `Height`.
+Other scalar keys are passed through in `scalar_data` for custom Jinja
+templates but are ignored by the default template.

@@ -1,71 +1,50 @@
 # Statement of need
 
-Researchers preparing musculoskeletal simulations often have a set of motion
-profiles and anthropometric measurements, but only some parameters for a new
-case. They need a consistent way to represent complete motion cycles, condition
-a statistical model on the available measurements, and transfer the resulting
-profile into a simulation.
+Biomechanical and ergonomic studies often start with a reference dataset of body
+dimensions and cyclic motions, but only a few known measurements for a new
+subject or design case. Setting the unknown quantities independently ignores the
+correlations between body size and movement, while adjusting motion-capture
+trials by hand for each new target combination is tedious to repeat.
 
-sillywalk connects these steps in Python. Named dataframe columns keep
-anthropometric scalars and Fourier coefficients in one feature table.
-`PCAPredictor` fits a reduced representation and predicts a complete feature
-vector from selected constraints. Fourier utilities produce coefficients using
-the convention used by AnyBody's `AnyKinEqFourierDriver`. Jinja templates render
-the feature vector as AnyScript.
+`sillywalk` connects the statistical and model-preparation steps in Python:
 
-The intended audience is researchers developing population-based or
-parameterized motion workflows and AnyBody users who need scripted parameter
-generation. The Python core can also be used for complete numeric tables
-without exporting AnyScript.
+- Named pandas or Polars columns keep anthropometric scalars and Fourier
+  coefficients in one table.
+- `PCAPredictor` fits a reduced PCA representation and reconstructs a complete
+  feature vector from partial equality constraints.
+- Fourier utilities compute coefficients matching the convention used by
+  AnyBody's `AnyKinEqFourierDriver`, and Jinja templates render predicted
+  profiles as AnyScript files.
 
-## Anthropometric profile reconstruction
+The package is useful both for standalone Python analyses of correlated tabular
+data (for example, reconstructing full anthropometric profiles from a few
+measurements in datasets like ANSUR) and for AnyBody users who need scripted
+input generation.
 
-The authors identify the shared ANSUR adaptation as a way to explore complete
-anthropometric profiles conditioned on a subset of measurements. For example,
-a researcher with a person's height and selected segment measurements can use
-those named values as constraints on a fitted anthropometric model.
+## Background
 
-Such a profile is a statistical reconstruction, not a newly measured person.
-The solver does not constrain results to a convex combination of the training
-rows or to observed ranges. An "interpolation" use case therefore still requires
-checks for extrapolation, constraint residuals and physical plausibility.
-The [dataset guide](external-data.md#shared-ansur-adaptation) records the
-author's permission statement and the remaining provenance and unit questions.
+The statistical workflow comes from work on data-based parametric biomechanical
+models for cyclic motions
+([Rasmussen et al., 2020](https://doi.org/10.3233/ATDE200045)) and Fourier
+representations of running kinematics
+([Skejø et al., 2021](https://doi.org/10.1016/j.jbiomech.2020.110187)).
+`sillywalk` gathers those ideas into an installable library with a consistent
+DataFrame interface and tests.
 
-## Methodological background
+## Related tools
 
-The authors supplied the 2021 Journal of Biomechanics paper
-[_Running in circles: Describing running kinematics using Fourier series_](https://doi.org/10.1016/j.jbiomech.2020.110187)
-as an earlier application of Fourier representations to running motion.
-It provides background for the cyclic-motion representation used here.
-This reference is not, by itself, evidence that the current sillywalk package
-was used in that study or that its current predictions have been validated.
+`sillywalk` builds on NumPy, scikit-learn, Narwhals, and Jinja2 rather than
+reimplementing numerical linear algebra or DataFrames.
 
-## Position in the software ecosystem
+- Use [scikit-learn PCA](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html)
+  directly if you only need unconstrained dimensionality reduction.
+- Use a dedicated missing-data or probabilistic PCA method if you need to fit
+  models with missing training entries, explicit measurement-error models, or
+  predictive uncertainty intervals.
+- Use musculoskeletal simulators such as AnyBody or OpenSim to solve kinematics
+  and dynamics, and tools like AnyPyTools to orchestrate batch AnyBody runs.
+  `sillywalk` prepares inputs upstream of simulation.
 
-sillywalk uses NumPy for numerical operations, scikit-learn for PCA and
-preprocessing, Narwhals for dataframe access, and Jinja2 for text rendering.
-It does not replace these libraries. Its domain-specific contribution is the
-combination of constrained reconstruction, motion-feature conventions and
-AnyScript output.
-
-Users who need unconstrained dimensionality reduction alone can use
-[scikit-learn PCA](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html)
-directly. Users who need missing-training-data estimation, measurement-error
-models, probabilistic uncertainty intervals or physical simulation constraints
-need methods beyond this implementation. AnyBody performs the musculoskeletal
-simulation, not sillywalk.
-
-## What would establish suitability for a study?
-
-A research application should define the source population, units and phase
-alignment, train/test split, preprocessing choices, retained component count,
-prediction-error metrics and integration checks. For repeated trials, a
-participant-level split avoids treating observations from the same person as
-independent evidence of generalization.
-
-The included [synthetic tutorial](tutorial.md) makes the software reproducible
-without access to a research dataset. It does not establish research adoption or
-the accuracy of predicted human motion. Those require measured-data evidence
-and author-supplied provenance. The current repository documentation makes no
-claim of clinical validation or superiority over alternative approaches.
+See [External datasets](external-data.md#shared-ansur-dataset) for notes on
+using anthropometric tables and [Offline tutorial](tutorial.md) for a complete
+worked example.

@@ -39,13 +39,15 @@ def run(output_dir: str | Path) -> dict[str, Path]:
         "report": output_dir / "report.json",
     }
     rng = np.random.default_rng(SEED)
-    latent = rng.uniform(-1.0, 1.0, size=(N_OBSERVATIONS, 2))
+    latent = np.asarray(rng.uniform(-1.0, 1.0, size=(N_OBSERVATIONS, 2)), dtype=float)
     phase = np.arange(N_SAMPLES) / N_SAMPLES
     rows = []
     reference_signal = None
     reference_coefficients = None
 
-    for i, (size, motion) in enumerate(latent):
+    for i in range(N_OBSERVATIONS):
+        size = float(latent[i, 0])
+        motion = float(latent[i, 1])
         a0 = 0.4 + 0.025 * size
         a1 = 0.08 + 0.015 * motion
         a2 = 0.03 + 0.007 * size + 0.003 * motion

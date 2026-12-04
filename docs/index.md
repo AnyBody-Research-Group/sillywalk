@@ -1,66 +1,47 @@
 # sillywalk
 
-sillywalk is a Python library for PCA-based prediction of motion and
-anthropometric parameters from partial inputs. It converts periodic signals to
-Fourier coefficients and renders predicted parameters as AnyScript include
-files for the AnyBody Modeling System.
+`sillywalk` is a Python library for constrained PCA prediction of correlated
+tabular data, anthropometric measurements, and cyclic motion. You can use it
+standalone on pandas or Polars DataFrames, convert periodic trajectories to
+Fourier coefficients, and optionally export predicted parameters as AnyScript
+include files for the AnyBody Modeling System.
 
-The Python workflow runs without AnyBody. Loading or running the generated
-AnyScript requires a separately installed AnyBody Modeling System and a
-compatible AnyBody Managed Model Repository (AMMR).
+Everything in the Python package runs without AnyBody. You only need an AnyBody
+Modeling System installation and a compatible AMMR if you want to load or run
+exported `.any` files.
 
-## Start with the offline example
+## Run the offline example
 
-[Install the source environment](installation.md), then run this command from
-the repository root:
+After [installing from a source checkout](installation.md), run:
 
 ```console
-pixi run -e docs docs-example
+pixi run --locked -e docs docs-example
 ```
 
-This creates a seeded synthetic dataset, fits a model, predicts from a height
-constraint, checks a trusted save/load round trip, and writes Fourier
-coefficients and `predicted_motion.any`. No remote data or proprietary software
-is used. Follow the [tutorial](tutorial.md) to inspect the inputs and outputs.
+This generates a seeded synthetic dataset, fits a two-component model, predicts
+a profile from a height constraint, checks model save/reload and Fourier
+reconstruction, and writes `predicted_motion.any` to `example-output/`. See the
+[offline tutorial](tutorial.md) for a step-by-step walkthrough.
 
-The example demonstrates software behavior. It is not measured human data,
-evidence of predictive accuracy, or a validated musculoskeletal model.
+## Guides
 
-## Find the right guide
-
-| Goal                                                 | Read                                                                     |
-| ---------------------------------------------------- | ------------------------------------------------------------------------ |
-| Understand the research problem                      | [Statement of need](statement-of-need.md)                                |
-| Prepare data with consistent names, units and phases | [Data conventions](data-conventions.md)                                  |
-| Understand fitting and constrained prediction        | [Methods and limitations](methods.md)                                    |
-| Choose preprocessing safely                          | [Preprocessing and transformers](preprocessing.md)                       |
-| Render files for an existing AnyBody model           | [AnyBody integration](anybody-integration.md)                            |
-| Use the core public API                              | [PCAPredictor](api/predictor.md) and [AnyBody utilities](api/anybody.md) |
-| Run checks or contribute                             | [Development and testing](development.md)                                |
-
-## Scope and evidence
-
-The estimator fits scikit-learn PCA on a complete numeric training matrix.
-Partial constraints are supported at prediction time. It does not implement
-missing-data maximum-likelihood fitting, despite the historical ML-PCA
-terminology in the package description.
-
-The project does not establish clinical applicability, biomechanical validity,
-or performance superiority over other methods. The authors have stated that
-their shared data, including an ANSUR adaptation, is free to use. The
-[dataset guide](external-data.md) separates that permission statement from
-the source, unit and formal reuse terms still needing documentation.
-The supplied [running Fourier study](statement-of-need.md#methodological-background)
-is methodological background, not independent evidence of package adoption.
-See the [limitations](methods.md#limitations) before using predictions in a
-research analysis.
+| If you want to...                              | Read                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| Understand the problem `sillywalk` solves      | [Statement of need](statement-of-need.md)                                |
+| Install the package or set up Pixi             | [Installation](installation.md)                                          |
+| Format tables, units, and Fourier columns      | [Data conventions](data-conventions.md)                                  |
+| Read the PCA and KKT formulation and caveats   | [Methods and limitations](methods.md)                                    |
+| Use custom transformers or endpoint correction | [Preprocessing and transformers](preprocessing.md)                       |
+| Export and load files in AnyBody               | [AnyBody integration](anybody-integration.md)                            |
+| See notes on example datasets                  | [External datasets](external-data.md)                                    |
+| Look up function and class signatures          | [PCAPredictor](api/predictor.md) and [AnyBody utilities](api/anybody.md) |
+| Run tests, linting, or docs builds             | [Development and testing](development.md)                                |
 
 ## Support and citation
 
-Report reproducible problems in the
+Report bugs or open discussions on the
 [issue tracker](https://github.com/AnyBody-Research-Group/sillywalk/issues).
-For contribution procedures, citation metadata and the MIT license, see
+Contribution steps, citation metadata, and the MIT license are in
 [CONTRIBUTING.md](https://github.com/AnyBody-Research-Group/sillywalk/blob/main/CONTRIBUTING.md),
-[CITATION.cff](https://github.com/AnyBody-Research-Group/sillywalk/blob/main/CITATION.cff)
+[CITATION.cff](https://github.com/AnyBody-Research-Group/sillywalk/blob/main/CITATION.cff),
 and [LICENSE](https://github.com/AnyBody-Research-Group/sillywalk/blob/main/LICENSE).
-Documentation sources are included in the repository and can be built locally.

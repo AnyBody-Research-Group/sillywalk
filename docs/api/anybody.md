@@ -4,8 +4,8 @@
 from sillywalk import anybody
 ```
 
-These functions operate on arrays, dataframes and local files. None invokes the
-AnyBody Modeling System.
+All functions in `sillywalk.anybody` operate purely in Python on arrays,
+DataFrames, and text files—none invoke AnyBody.
 
 ## `linear_correction`
 
@@ -13,15 +13,13 @@ AnyBody Modeling System.
 anybody.linear_correction(y)
 ```
 
-Takes a one-dimensional iterable or NumPy signal. Returns a float NumPy array
-with a linear ramp added so both endpoints equal the original endpoint average.
-For fewer than two elements it returns a copy. All samples may change.
+Adds a linear ramp across a 1-D signal so both endpoints equal their original
+average. Returns a copy as a float NumPy array (unchanged for arrays shorter
+than two elements).
 
 ```python
 corrected = anybody.linear_correction([0.0, 1.0, 2.0, 3.0])
 ```
-
-It does not match derivatives or validate physical periodicity.
 
 ## `windowed_correction`
 
@@ -29,18 +27,14 @@ It does not match derivatives or validate physical periodicity.
 anybody.windowed_correction(y, eps=0.1)
 ```
 
-Returns a float NumPy array with endpoint correction tapered near the first
-and last `eps` fraction of samples. The middle is unchanged when a middle
-interval remains. Short arrays return a copy. Nonfinite or nonpositive `eps`
-falls back to linear correction, values above `0.5` are capped, and a window
-covering the whole array also falls back to linear correction.
+Tapers endpoint correction over the first and last `eps` fraction of a 1-D
+signal, leaving the interior untouched when a middle interval remains. Falls
+back to `linear_correction` if `eps <= 0`, `eps` is non-finite, or the tapered
+regions cover the entire array (`eps` is capped at `0.5`).
 
 ```python
 corrected = anybody.windowed_correction(signal, eps=0.1)
 ```
-
-Both correction utilities expect one-dimensional signals. They are not a
-replacement for selecting and phase-aligning a cycle.
 
 ## `compute_fourier_coefficients`
 
@@ -48,22 +42,14 @@ replacement for selecting and phase-aligning a cycle.
 anybody.compute_fourier_coefficients(df_native, n_modes=6)
 ```
 
-Takes a dataframe whose columns are finite numeric uniformly sampled periodic
-signals. Every supplied column is processed, so remove time and metadata
-columns first. Returns a one-row dataframe using the input's native backend.
+Computes real-FFT Fourier coefficients for every column of a DataFrame holding
+one uniformly sampled periodic cycle, returning a single-row DataFrame in the
+input's native backend (pandas or Polars). Drop time and metadata columns
+before calling.
 
-For each original name `signal`, it emits:
-
-```text
-signal_a0, signal_a1, ..., signal_a[n_modes-1]
-signal_b1, ..., signal_b[n_modes-1]
-```
-
-`n_modes` must be an integer at least 1. Values below 1 raise `ValueError`.
-If fewer real-FFT bins exist than requested, only available modes are emitted.
-The coefficient units are the original signal units. The constant `a0` is the
-signal mean and sine coefficients use the positive-sine reconstruction
-convention.
+For each column `name`, the output includes `name_a0`, `name_a1`, ...,
+`name_a{k}` and `name_b1`, ..., `name_b{k}`, where `k = min(n_modes, bins) - 1`.
+`n_modes` must be at least 1 (`ValueError` otherwise).
 
 ```python
 import numpy as np
@@ -76,9 +62,8 @@ signals = pl.DataFrame(
 coefficients = anybody.compute_fourier_coefficients(signals, n_modes=3)
 ```
 
-No frequency scalar is inferred. Add `freq=1/period_seconds` when preparing
-export data. See [Data conventions](../data-conventions.md#periodic-signal-tables)
-for endpoint and Nyquist cautions.
+See [Periodic signal tables](../data-conventions.md#periodic-signal-tables) for
+the sign convention and sampling grid details.
 
 ## `write_anyscript`
 
@@ -87,49 +72,31 @@ anybody.write_anyscript(
     data,
     targetfile="trialdata.any",
     template_file=None,
-    prepfunc=...,  # Built-in grouping function when omitted.
+    prepfunc=...,
     create_human_model=False,
     ammr_version=None,
 )
 ```
 
-| Argument             | Meaning                                                                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `data`               | Flat dictionary of string keys to numeric values. A dataframe is not accepted directly.                                    |
-| `targetfile`         | String/`Path` output filename. Parent directories are created. Existing file is overwritten. `None` returns rendered text. |
-| `template_file`      | Optional local UTF-8 Jinja template filename. Default is the packaged `model.any.jinja`.                                   |
-| `prepfunc`           | Optional callable that converts the flat mapping to a template context, replacing the built-in grouping step.              |
-| `create_human_model` | Wrap the include in a minimal human-model scaffold when `True`. Default `False`.                                           |
-| `ammr_version`       | Optional `(major, minor, patch)` tuple passed to the template. Omission uses a limited naming heuristic.                   |
+| Argument             | Meaning                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `data`               | Flat `dict[str, float]` mapping parameter/coefficient names to values.                                            |
+| `targetfile`         | Output path (parent directories are created, existing files overwritten) or `None` to return the rendered string. |
+| `template_file`      | Optional path to a custom UTF-8 Jinja template (defaults to the packaged `model.any.jinja`).                      |
+| `prepfunc`           | Optional callable converting `data` into the template context (`scalar_data`, `fourier_data`).                    |
+| `create_human_model` | Wrap the output in a standalone AMMR human-model scaffold when `True` (default `False`).                          |
+| `ammr_version`       | Optional `(major, minor, patch)` tuple passed to the template.                                                    |
 
-Returns `None` when writing a file or a string when `targetfile=None`.
-Convert a one-row Polars coefficient dataframe to a dictionary before export:
+Returns `None` when writing a file, or the rendered text when
+`targetfile=None`:
 
 ```python
 data = coefficients.row(0, named=True)
 data["freq"] = 1.2
-text = anybody.write_anyscript(data, targetfile=None)
+text = anybody.write_anyscript(data, targetfile=None, ammr_version=(4, 0, 0))
 ```
 
-The default template renders driver groups only with the exact `DOF:` prefix.
-Use measure paths relative to `Main.HumanModel.BodyModel`, and include an
-explicit `.Pos[index]` suffix. Sparse coefficient indices are zero-filled.
-Unrecognized scalar names are not rendered automatically.
-
-The template context has `scalar_data` and `fourier_data`. Each Fourier group
-contains `prefix`, `measure`, `index`, `a` and `b`.
-`create_human_model` and `ammr_version` are added by the writer.
-
-The function does not validate finite numbers, positive frequency, AnyBody
-syntax or physical completeness. Missing template variables may render as
-empty text. Use trusted dictionaries/templates and inspect the result.
-See [AnyBody integration](../anybody-integration.md) for version selection,
-driver exclusions and the external execution checklist.
-
-## Public scope
-
-`linear_correction`, `windowed_correction`,
-`compute_fourier_coefficients` and `write_anyscript` are the documented user
-utilities. Underscore-prefixed helpers are implementation details.
-Older examples calling `create_model_file` or passing `template=` do not
-match the current public API.
+The default template renders `AnyKinEqFourierDriver` blocks for keys starting
+with `DOF:` using body-model-relative measure paths and `.Pos[index]` suffixes.
+See [AnyBody integration](../anybody-integration.md) for template details and
+AMMR version selection.
