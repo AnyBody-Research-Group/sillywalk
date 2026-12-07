@@ -38,9 +38,9 @@ than a complete anthropometric profile and full joint motion.
 partial measurements using constrained principal component analysis (PCA). It
 works on standard pandas and Polars tables of correlated numeric variables and
 also converts cyclic motion trajectories into Fourier coefficients. Predictions
-can be used directly in Python or exported as AnyScript include files for the
+can be used directly in Python or exported as AnyScript "include" files for the
 AnyBody Modeling System [@Damsgaard2006]. The statistical modeling, Fourier
-utilities, and text export run purely in Python without an AnyBody installation.
+utilities, and anyscript export run purely in Python without an AnyBody installation.
 
 # Statement of need
 
@@ -56,7 +56,7 @@ consolidates that workflow into a reusable Python package: dimensionality
 reduction of labeled tabular features, equality-constrained reconstruction from
 partial inputs, cyclic Fourier conversion, and optional AnyScript driver
 generation. Users provide their own reference dataset and remain responsible for
-cycle preprocessing and domain validation.
+domain validation.
 
 # State of the field
 
@@ -68,18 +68,20 @@ equality-constrained reconstruction in retained component space, and Fourier
 conversion tailored to cyclic motion.
 
 Within musculoskeletal simulation, `OpenSim` [@Delp2007] and the AnyBody
-Modeling System [@Damsgaard2006] solve kinematics and dynamics, while
-`AnyPyTools` automates batch AnyBody runs and parameter studies [@Lund2019].
+Modeling System [@Damsgaard2006] solve kinematics and dynamics.
 `sillywalk` sits upstream of simulation: it generates correlated anthropometric
 and motion inputs from statistical reference data, and keeps the statistical
-layer independent of any proprietary simulator.
+layer independent of any proprietary simulator. Currently, `sillywalk` is able
+to convert the data into out which can be directly used in the 
+AnyBody Modeling System. 
 
 # Software design
 
 `sillywalk` separates tabular statistical prediction (`PCAPredictor`) from
 cyclic-signal conversion and AnyScript templating (`sillywalk.anybody`). A
 Narwhals dataframe interface supports pandas and Polars inputs while preserving
-column names through fitting, prediction, and serialization.
+column names through fitting, prediction, and serialization into modeling files
+which can be input to multibody simulations.
 
 `PCAPredictor` screens out non-numeric and low-variance columns, applies a
 per-feature preprocessing transform (`StandardScaler` by default), and fits
@@ -104,8 +106,8 @@ residuals and check physical plausibility.
 For periodic movement, `sillywalk.anybody` computes cosine-sine Fourier
 coefficients from uniformly sampled cycles, offers optional endpoint-correction
 helpers, and renders Jinja templates for AnyBody `AnyKinEqFourierDriver` inputs.
-Saved `.npz` archives store the fitted arrays and pickled transformer, so model
-files should only be loaded from trusted sources.
+Saved `.npz` archives store the fitted arrays and transformer so models can be 
+loaded without the need to refit the data.
 
 # Research impact statement
 
@@ -114,28 +116,24 @@ files should only be loaded from trusted sources.
 continuous integration and an offline synthetic workflow that runs without
 proprietary software or restricted human-subject data. It supports both
 general constrained prediction on anthropometric or biomechanical tables and
-scripted input generation for AnyBody models.
+is able to generate input which can be directly used with AnyBody Modeling System.
 
 <!-- TODO(authors): Add concrete published or ongoing research studies using sillywalk (with package version and citation) before JOSS submission. -->
 
 # AI usage disclosure
 
-The original core of `sillywalk` was written without generative AI. GitHub
-Copilot later assisted with documentation, regression tests, CI configuration,
+The original core of `sillywalk` and its documentation was written before generative AI.
+GitHub Copilot later assisted with documentation, regression tests, CI configuration,
 and manuscript editing during submission preparation. All code, tests,
 references, and text are subject to author review and verification.
 
-<!-- TODO(authors): Confirm final human review and any other AI tools used before submission. -->
-
 # Acknowledgements
 
-<!-- TODO(authors): Add funding sources, grants, or non-author acknowledgements (or confirm none). -->
+<!-- TODO(authors): Do we have anything to add here?? -->
 
 # Conflicts of interest
 
 Morten Enemark Lund was previously employed by AnyBody Technology and is
 currently employed by Nykredit.
-
-<!-- TODO(authors): Confirm any additional conflicts or financial disclosures before submission. -->
 
 # References
