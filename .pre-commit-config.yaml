@@ -37,7 +37,7 @@ repos:
         language: system
         types: [text]
         files: \.(md|yml|yaml)$
-        exclude: ^paper\.md$
+        exclude: ^(paper|CHANGELOG)\.md$
       # taplo
       - id: taplo
         name: taplo
