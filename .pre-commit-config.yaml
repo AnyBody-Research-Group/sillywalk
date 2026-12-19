@@ -37,6 +37,7 @@ repos:
         language: system
         types: [text]
         files: \.(md|yml|yaml)$
+        exclude: ^paper\.md$
       # taplo
       - id: taplo
         name: taplo
@@ -49,6 +50,7 @@ repos:
         entry: pixi run -e lint trailing-whitespace-fixer
         language: system
         types: [text]
+        exclude: ^paper\.md$
       - id: end-of-file-fixer
         name: end-of-file-fixer
         entry: pixi run -e lint end-of-file-fixer
