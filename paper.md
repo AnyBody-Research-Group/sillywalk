@@ -72,8 +72,8 @@ Modeling System [@Damsgaard2006] solve kinematics and dynamics.
 `sillywalk` sits upstream of simulation: it generates correlated anthropometric
 and motion inputs from statistical reference data, and keeps the statistical
 layer independent of any proprietary simulator. Currently, `sillywalk` is able
-to convert the data into out which can be directly used in the
-AnyBody Modeling System.
+to convert the data into out which can be directly used in the 
+AnyBody Modeling System. 
 
 # Software design
 
@@ -106,7 +106,7 @@ residuals and check physical plausibility.
 For periodic movement, `sillywalk.anybody` computes cosine-sine Fourier
 coefficients from uniformly sampled cycles, offers optional endpoint-correction
 helpers, and renders Jinja templates for AnyBody `AnyKinEqFourierDriver` inputs.
-Saved `.npz` archives store the fitted arrays and transformer so models can be
+Saved `.npz` archives store the fitted arrays and transformer so models can be 
 loaded without the need to refit the data.
 
 # Research impact statement
