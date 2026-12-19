@@ -25,14 +25,20 @@ anybody.write_anyscript(data, targetfile=Path("predicted_motion.any"))
 
 This writes anthropometric assignments and a `PCA_drivers` folder containing a
 `CosSin` `AnyKinEqFourierDriver` with `CType = {Hard}` and
-`Reaction.Type = {Off}`. Measure paths must be relative to
-`Main.HumanModel.BodyModel`, and `freq` is in Hz.
+`Reaction.Type = {Off}` to `predicted_motion.any`. By default
+(`create_main_file=True`), it also writes a companion `sillywalk.main.any` file
+in the same directory so you can load and inspect the model directly in AnyBody.
+Measure paths must be relative to `Main.HumanModel.BodyModel`, and `freq` is in
+Hz.
 
-Include the file inside your AnyBody model:
+To include the generated data file inside your own AnyBody model instead of
+using `sillywalk.main.any`:
 
 ```anyscript
 #include "predicted_motion.any"
 ```
+
+Pass `create_main_file=False` if you only want to write `targetfile`.
 
 The default template also emits an `AnyMechObjectExcluder` for selected rhythm
 drivers using AMMR-specific paths. Check that the include scope and exclusions
@@ -58,24 +64,27 @@ for AMMR 3) and otherwise falls back to the AMMR 3 template branch. Passing
 `ammr_version` directly avoids that heuristic and lets you keep measure paths
 relative to `Main.HumanModel.BodyModel`.
 
-## Standalone human-model wrapper
+## Companion `sillywalk.main.any` file
 
-Setting `create_human_model=True` wraps the generated anthropometry and drivers
-in a minimal `Main` model with an AMMR human model and a kinematic study:
+By default (`create_main_file=True`), `write_anyscript` writes a second file
+named `sillywalk.main.any` alongside `targetfile`:
 
 ```python
 anybody.write_anyscript(
     data,
-    targetfile=Path("synthetic.main.any"),
-    create_human_model=True,
+    targetfile=Path("predicted_motion.any"),
     ammr_version=(4, 0, 0),
 )
 ```
 
-The wrapper looks for `libdef.any` in the current directory first and then in
-the installed AMMR path, disables default muscle groups, and sets up a
-kinematic study. A complete model still requires a full set of kinematic
-drivers matching your target AMMR version.
+`sillywalk.main.any` acts as a minimal `Main` file that looks for `libdef.any`
+in the current directory first and then in the installed AMMR path, checks
+`AMMR_VERSION_MAJOR` when `ammr_version` is known, disables default muscle
+groups, imports `<ANYBODY_PATH_BODY>/HumanModel.any`, includes `targetfile` by
+filename, and defines a kinematic `Study` with `VideoLookAtCamera`. Pass
+`create_main_file=False` to skip creating `sillywalk.main.any`. A complete
+kinematic model still requires a full set of drivers matching your target AMMR
+version.
 
 ## Custom Jinja templates
 
@@ -91,12 +100,13 @@ text = anybody.write_anyscript(
 )
 ```
 
-Templates receive `scalar_data`, `fourier_data`, `create_human_model`, and
-`ammr_version`. Each item in `fourier_data` provides `prefix`, `measure`,
-`index`, `a`, and `b`. You can also pass a custom `prepfunc` to replace the
-default key grouping. Inspect
+Templates receive `scalar_data`, `fourier_data`, and `ammr_version`. Each item
+in `fourier_data` provides `prefix`, `measure`, `index`, `a`, and `b`. You can
+also pass a custom `prepfunc` to replace the default key grouping. Inspect
 [src/sillywalk/templates/model.any.jinja](https://github.com/AnyBody-Research-Group/sillywalk/blob/main/src/sillywalk/templates/model.any.jinja)
-as a starting point.
+(and
+[src/sillywalk/templates/main.any.jinja](https://github.com/AnyBody-Research-Group/sillywalk/blob/main/src/sillywalk/templates/main.any.jinja)
+for the companion main file) as a starting point.
 
 Jinja does not validate AnyScript syntax or reject missing keys (for example,
 an omitted `freq` renders an empty denominator in `Period = 1/`). Check finite
@@ -115,10 +125,11 @@ coefficients, positive frequency, and the rendered text before loading.
 ## Automated AnyBody compatibility CI
 
 The repository includes an optional Windows load test
-(`tests/test_anybody_load.py`) that generates a standalone model with
-`write_anyscript(..., create_human_model=True, ammr_version=(4, 0, 0))`, loads
-it in AnyBody Console through AnyPyTools, and checks the loaded study step
-count, anthropometry, period, and driver coefficient arrays with `Dump`.
+(`tests/test_anybody_load.py`) that generates `predicted_motion.any` and
+`sillywalk.main.any` with `write_anyscript(..., ammr_version=(4, 0, 0))`, loads
+`sillywalk.main.any` in AnyBody Console through AnyPyTools, and checks the
+loaded study step count, anthropometry, period, and driver coefficient arrays
+with `Dump`.
 
 Because running AnyBody requires a valid license and AMMR checkout, this test
 is excluded from the default pytest suite and runs on GitHub Actions via

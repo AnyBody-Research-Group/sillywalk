@@ -93,7 +93,7 @@ reloaded_prediction = loaded.predict({"Height": 1.76})
 The script checks that predictions from the reloaded model match within `1e-12`.
 Because `.npz` exports pickle the fitted transformer, only load files you trust.
 
-### 5. Export an AnyScript include
+### 5. Export AnyScript files
 
 ```python
 anybody.write_anyscript(
@@ -101,10 +101,12 @@ anybody.write_anyscript(
 )
 ```
 
-The script checks that the rendered file contains the expected
-`AnyKinEqFourierDriver` and measure reference. Rendering does not run AnyBody;
-to simulate the output, include it in a complete AnyBody model with the
-remaining required drivers.
+This writes `predicted_motion.any` and a companion `sillywalk.main.any` that
+imports an AMMR human model and includes `predicted_motion.any`. The script
+checks that the rendered files contain the expected `AnyKinEqFourierDriver`,
+measure reference, and `#include`. Rendering does not run AnyBody; to simulate
+the output, load `sillywalk.main.any` or include `predicted_motion.any` in a
+complete AnyBody model with the remaining required drivers.
 
 ## Outputs
 
@@ -116,6 +118,7 @@ remaining required drivers.
 | `synthetic_model.npz`      | Saved `PCAPredictor` archive                                      |
 | `prediction.json`          | Predicted feature dictionary for `Height=1.76` m                  |
 | `predicted_motion.any`     | Rendered AnyScript include with anthropometry and one driver      |
+| `sillywalk.main.any`       | Companion AnyBody main file loading a human model and the include |
 | `report.json`              | Seed, shapes, units, package versions, and numerical error checks |
 
 The script verifies that the first signal's computed coefficients and

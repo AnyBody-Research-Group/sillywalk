@@ -52,8 +52,8 @@ cannot access license secrets).
 In CI, the workflow updates `anybodycon` and `anypytools` to their latest
 available releases inside the runner's `anybody` environment, fetches the
 current `ammr4-beta` revision of [AMMR4-Beta](https://github.com/AnyBody/AMMR4-Beta),
-runs `test-anybody`, and uploads `predicted.main.any`, `resolved-versions.json`,
-and `loader-result.json` as build artifacts.
+runs `test-anybody`, and uploads `predicted_motion.any`, `sillywalk.main.any`,
+`resolved-versions.json`, and `loader-result.json` as build artifacts.
 
 If you have a licensed Windows machine with a local AMMR 4 checkout and want to
 run the load test directly:
@@ -74,8 +74,8 @@ pixi run --locked -e docs docs-example
 ```
 
 This runs `examples/synthetic_workflow.py` and writes the generated CSVs, model
-archive, prediction JSON, AnyScript include file, and `report.json` into
-`example-output/`.
+archive, prediction JSON, AnyScript files (`predicted_motion.any` and
+`sillywalk.main.any`), and `report.json` into `example-output/`.
 
 ## Building the documentation
 

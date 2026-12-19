@@ -24,8 +24,8 @@ def run(output_dir: str | Path) -> dict[str, Path]:
     """Create and check a seeded synthetic workflow in ``output_dir``.
 
     Returns paths keyed by training_data, signals, coefficients, model,
-    prediction, anyscript and report. Existing files with these names are
-    overwritten. No downloads or proprietary applications are invoked.
+    prediction, anyscript, main_anyscript and report. Existing files with these
+    names are overwritten. No downloads or proprietary applications are invoked.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -36,6 +36,7 @@ def run(output_dir: str | Path) -> dict[str, Path]:
         "model": output_dir / "synthetic_model.npz",
         "prediction": output_dir / "prediction.json",
         "anyscript": output_dir / "predicted_motion.any",
+        "main_anyscript": output_dir / "sillywalk.main.any",
         "report": output_dir / "report.json",
     }
     rng = np.random.default_rng(SEED)
@@ -124,6 +125,11 @@ def run(output_dir: str | Path) -> dict[str, Path]:
         or "Main.HumanModel.BodyModel.Interface.Right.KneeFlexion" not in rendered
     ):
         raise RuntimeError("The expected AnyScript driver was not rendered.")
+    rendered_main = paths["main_anyscript"].read_text(encoding="utf-8")
+    if f'#include "{paths["anyscript"].name}"' not in rendered_main:
+        raise RuntimeError(
+            "The companion sillywalk.main.any file did not include the target file."
+        )
 
     report = {
         "data_kind": "synthetic demonstration, not measured human data",

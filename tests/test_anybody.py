@@ -151,7 +151,7 @@ def test_prepare_template_data_and_coefficient_insertion():
 
 def test_write_anyscript_renders_driver_block(tmp_path: Path):
     data = {
-        "omega": 2.0 * np.pi,
+        "freq": 1.0,
         "DOF:Main.HumanModel.BodyModel.Interface.Right.ShoulderArm.Jnt.ElbowFlexion.Pos[0]_a0": 0.5,
         "DOF:Main.HumanModel.BodyModel.Interface.Right.ShoulderArm.Jnt.ElbowFlexion.Pos[0]_a1": 0.3,
         "DOF:Main.HumanModel.BodyModel.Interface.Right.ShoulderArm.Jnt.ElbowFlexion.Pos[0]_b1": -0.2,
@@ -163,3 +163,78 @@ def test_write_anyscript_renders_driver_block(tmp_path: Path):
     assert "AnyKinEqFourierDriver" in text
     assert "Right_ShoulderArm_Jnt_ElbowFlexion_Pos_0" in text
     assert "Freq = ..Freq;" in text or "Freq =" in text
+    assert "Main =" not in text
+    assert "HumanModel.any" not in text
+
+    mainfile = tmp_path / "sillywalk.main.any"
+    assert mainfile.is_file()
+    main_text = mainfile.read_text(encoding="utf-8")
+    assert "Main =" in main_text
+    assert '#include "<ANYBODY_PATH_BODY>/HumanModel.any"' in main_text
+    assert f'#include "{outfile.name}"' in main_text
+    assert "AnyKinStudy Study" in main_text
+    assert "VideoLookAtCamera VideoTool" in main_text
+
+
+def test_write_anyscript_can_skip_main_file(tmp_path: Path):
+    data = {
+        "freq": 1.0,
+        "DOF:Interface.Right.KneeFlexion.Pos[0]_a0": 0.4,
+    }
+    outfile = tmp_path / "custom_trial.any"
+    anybody.write_anyscript(data, targetfile=outfile, create_main_file=False)
+
+    assert outfile.is_file()
+    assert not (tmp_path / "sillywalk.main.any").exists()
+
+
+def test_write_anyscript_returns_string_without_writing_main_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.chdir(tmp_path)
+    data = {
+        "freq": 1.0,
+        "DOF:Interface.Right.KneeFlexion.Pos[0]_a0": 0.4,
+    }
+    rendered = anybody.write_anyscript(data, targetfile=None)
+
+    assert rendered is not None
+    assert "AnyKinEqFourierDriver" in rendered
+    assert "Main =" not in rendered
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("ammr_version", "expected_guard"),
+    [
+        ((4, 0, 0), "#if AMMR_VERSION_MAJOR < 4"),
+        ((3, 0, 0), "#if AMMR_VERSION_MAJOR >= 4"),
+        (None, None),
+    ],
+    ids=["ammr4", "ammr3", "unspecified"],
+)
+def test_write_anyscript_main_file_ammr_guard(
+    tmp_path: Path, ammr_version: tuple | None, expected_guard: str | None
+):
+    data = {
+        "freq": 1.0,
+        "DOF:Interface.Right.KneeFlexion.Pos[0]_a0": 0.4,
+    }
+    outfile = tmp_path / "predicted_motion.any"
+    anybody.write_anyscript(data, targetfile=outfile, ammr_version=ammr_version)
+
+    main_text = (tmp_path / "sillywalk.main.any").read_text(encoding="utf-8")
+    assert '#include "predicted_motion.any"' in main_text
+    if expected_guard is None:
+        assert "AMMR_VERSION_MAJOR" not in main_text
+    else:
+        assert expected_guard in main_text
+
+
+def test_write_anyscript_rejects_targetfile_named_sillywalk_main(tmp_path: Path):
+    data = {
+        "freq": 1.0,
+        "DOF:Interface.Right.KneeFlexion.Pos[0]_a0": 0.4,
+    }
+    with pytest.raises(ValueError, match="sillywalk.main.any"):
+        anybody.write_anyscript(data, targetfile=tmp_path / "sillywalk.main.any")
