@@ -12,7 +12,7 @@ result = model_gait.predict(constraints)
 
 print(list(result[k] for k in constraints))
 
-write_anyscript(result, "walking.main.any", create_human_model=True)
+write_anyscript(result, "walking.any", create_main_file=True)
 
 # The model can be saved to a .npz file, which only stores the means, std, and eigenvalues/vectors
 # This reduces the size compared to the full csv dataset. In this case 31 MB -> 1 MB

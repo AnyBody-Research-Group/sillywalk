@@ -47,7 +47,8 @@ def test_predicted_standalone_model_loads_in_anybody(tmp_path):
 
     output_dir = Path(os.environ.get("SILLYWALK_ANYBODY_LOG_DIR", str(tmp_path)))
     output_dir.mkdir(parents=True, exist_ok=True)
-    target = output_dir / "predicted.main.any"
+    target = output_dir / "predicted_motion.any"
+    main_file = output_dir / "sillywalk.main.any"
     (output_dir / "libdef.any").write_text(
         f'#include "{ammr / "libdef.any"}"\n', encoding="utf-8"
     )
@@ -66,9 +67,10 @@ def test_predicted_standalone_model_loads_in_anybody(tmp_path):
     anybody.write_anyscript(
         prediction,
         targetfile=target,
-        create_human_model=True,
         ammr_version=(4, 0, 0),
     )
+    assert target.is_file()
+    assert main_file.is_file()
     process = anypytools.AnyPyProcess(
         anybodycon_path=str(console),
         num_processes=1,
@@ -87,7 +89,10 @@ def test_predicted_standalone_model_loads_in_anybody(tmp_path):
     logfile = output_dir / "anybody-load.log"
     try:
         output = process.start_macro(
-            [commands.Load(str(target)), *[commands.Dump(name) for name in variables]],
+            [
+                commands.Load(str(main_file)),
+                *[commands.Dump(name) for name in variables],
+            ],
             folderlist=[str(output_dir)],
             logfile=str(logfile),
         )

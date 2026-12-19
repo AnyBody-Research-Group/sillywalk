@@ -126,7 +126,8 @@ jobs:
         with:
           name: anybody-load-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}\anybody-load\predicted.main.any
+            ${{ runner.temp }}\anybody-load\predicted_motion.any
+            ${{ runner.temp }}\anybody-load\sillywalk.main.any
             ${{ runner.temp }}\anybody-load\resolved-versions.json
             ${{ runner.temp }}\anybody-load\loader-result.json
           if-no-files-found: warn

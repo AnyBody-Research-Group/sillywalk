@@ -1,3 +1,4 @@
+import os
 import re
 from collections import defaultdict
 from collections.abc import Iterable
@@ -240,7 +241,7 @@ def write_anyscript(
     targetfile: str | Path | None = "trialdata.any",
     template_file: str | None = None,
     prepfunc=_prepare_template_data,
-    create_human_model: bool = False,
+    create_main_file: bool = True,
     ammr_version: tuple | None = None,
 ):
     """Create an AnyBody include file from a dictionary of values.
@@ -251,14 +252,18 @@ def write_anyscript(
     Parameters:
         data: Mapping from string keys to numeric values.
         targetfile: Path to write the rendered AnyScript include. If None then
-                    return the rendered template as a string.
+                    return the rendered template as a string without writing
+                    any files.
         template_file: Optional path to a Jinja template. If omitted, the
                        built-in template is used.
         prepfunc: Function to transform ``data`` to template input structure.
+        create_main_file: If True and ``targetfile`` is not None, also write a
+                          companion ``sillywalk.main.any`` file in the same
+                          directory that loads an AMMR human model and includes
+                          ``targetfile``.
         ammr_version: Optional AMMR version tuple (major, minor, patch). This
                       is passed to the template, and may be used to customize
                       output for specific AMMR versions.
-        create_human_model: If True, wrap output into a minimal Main model.
     """
 
     if ammr_version is None:
@@ -271,15 +276,31 @@ def write_anyscript(
         template = jinja_env.get_template("model.any.jinja")
 
     template_data = prepfunc(data)
-    template_data["create_human_model"] = create_human_model
     template_data["ammr_version"] = ammr_version
 
-    # Ensure parent directory exists
     if targetfile is None:
         return template.render(**template_data)
-    else:
-        targetpath = Path(targetfile)
-        targetpath.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(targetpath, "w", encoding="utf-8") as fh:
-            fh.write(template.render(**template_data))
+    targetpath = Path(targetfile)
+    mainpath = targetpath.parent / "sillywalk.main.any"
+    if create_main_file and os.path.normcase(targetpath.name) == os.path.normcase(
+        mainpath.name
+    ):
+        raise ValueError(
+            "targetfile cannot be named 'sillywalk.main.any' when "
+            "create_main_file=True."
+        )
+
+    targetpath.parent.mkdir(parents=True, exist_ok=True)
+    with open(targetpath, "w", encoding="utf-8") as fh:
+        fh.write(template.render(**template_data))
+
+    if create_main_file:
+        main_template = jinja_env.get_template("main.any.jinja")
+        with open(mainpath, "w", encoding="utf-8") as fh:
+            fh.write(
+                main_template.render(
+                    targetfile=targetpath.name,
+                    ammr_version=ammr_version,
+                )
+            )

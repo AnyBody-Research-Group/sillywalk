@@ -1,0 +1,80 @@
+#ifpathexists "libdef.any"
+  #include "libdef.any"
+#else
+  #include "<ANYBODY_PATH_INSTALLDIR>/AMMR/libdef.any"
+#endif
+{% if ammr_version and ammr_version[0] >= 4 %}
+#if AMMR_VERSION_MAJOR < 4
+  #ERROR "This model requires AMMR version 4 or higher."
+#endif
+{% elif ammr_version and ammr_version[0] == 3 %}
+#if AMMR_VERSION_MAJOR >= 4
+  #ERROR "This model is configured for AMMR version 3."
+#endif
+{% endif %}
+
+Main =
+{
+  #define BM_SCALING _SCALING_XYZ_
+  #define BM_TRUNK_MUSCLES OFF
+  #define BM_ARM_MUSCLES_RIGHT OFF
+  #define BM_ARM_MUSCLES_LEFT OFF
+  #define BM_LEG_MUSCLES_RIGHT OFF
+  #define BM_LEG_MUSCLES_LEFT OFF
+
+  #include "<ANYBODY_PATH_BODY>/HumanModel.any"
+
+  AnyKinStudy Study =
+  {
+    AnyFolder& BodyModel = Main.HumanModel.BodyModel;
+    AnyFolder& Drivers = Main.PCA_drivers;
+    Gravity = {0, 0, -9.81};
+    tStart = 0;
+    tEnd = Main.PCA_drivers.Period + Main.PCA_drivers.Period/nStep;
+    nStep = 200;
+  };
+
+  #include "{{ targetfile }}"
+
+  // See following file for more information on the camera class template
+  // and options.
+  #include "<ANYBODY_PATH_MODELUTILS>/Video/VideoLookAtCamera.any"
+
+  Study = {
+    VideoLookAtCamera VideoTool (UP_DIRECTION = y) =
+    {
+      //VideoName = "MyVideo";
+
+      VideoResolution = {1380, 1920};
+      // This fixes the "Look at point" at a specific height while still following the center of mass
+      CameraLookAtPoint = 0.9*CameraUpDirection +
+          mult(Main.HumanModel.BodyModel.Interface.CenterOfMass.Pos, not(CameraUpDirection));
+
+      // The vertical field of view in meters at the LookAtPoint
+      CameraFieldOfView = 2.1;
+
+      // The direction which the camera is placed
+      // (In global coordinates with respect to the LookAtPoint)
+      CameraDirection = {0, 0, 1};
+
+      Counter = Main.Study.iStep;
+
+      /// Determines the speed of the video.
+      /// Currently set to realtime
+      VideoInputFrameRate = round(Main.Study.nStep/iffun(Main.Study.tEnd-Main.Study.tStart, Main.Study.tEnd-Main.Study.tStart, 1.0*Main.Study.nStep));
+
+      VideoOutputFrameRate = 90;
+
+      // Operation which run before recording is started.
+      PreAnalysis = {
+        //  AnyOperation &step1 = Main.RunAnalysis.LoadParameters;
+      };
+
+      // The operations which should be included in the video.
+      Analysis = {
+        AnyOperation &ref = Main.Study.Kinematics;
+      };
+      Create_Video.Settings.DisplayPriority = PriorityHigh;
+    };
+  };
+}; // Main

@@ -29,6 +29,7 @@ ARTIFACT_NAMES = {
     "model": "synthetic_model.npz",
     "prediction": "prediction.json",
     "anyscript": "predicted_motion.any",
+    "main_anyscript": "sillywalk.main.any",
     "report": "report.json",
 }
 

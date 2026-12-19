@@ -167,13 +167,17 @@ def _(pl, sillywalk):
 
         result = model_gait.predict({"Speed": 1.2})
 
-        target = tmp_path / "Model.main.any"
+        target = tmp_path / "trialdata.any"
         sillywalk.anybody.write_anyscript(
-            result, targetfile=target, create_human_model=True, ammr_version=(3, 0, 0)
+            result, targetfile=target, ammr_version=(3, 0, 0)
         )
+        main_file = tmp_path / "sillywalk.main.any"
         text = target.read_text(encoding="utf-8")
-        assert "Main =" in text
-        assert "AnyKinStudy Study" in text
+        main_text = main_file.read_text(encoding="utf-8")
+        assert "Main =" in main_text
+        assert "AnyKinStudy Study" in main_text
+        assert f'#include "{target.name}"' in main_text
+        assert "Main =" not in text
         assert "AnyKinEqFourierDriver" in text
         assert "Main.HumanModel.BodyModel.Main.HumanModel.BodyModel" not in text
 

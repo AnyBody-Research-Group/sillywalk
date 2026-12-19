@@ -73,22 +73,23 @@ anybody.write_anyscript(
     targetfile="trialdata.any",
     template_file=None,
     prepfunc=...,
-    create_human_model=False,
+    create_main_file=True,
     ammr_version=None,
 )
 ```
 
-| Argument             | Meaning                                                                                                           |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `data`               | Flat `dict[str, float]` mapping parameter/coefficient names to values.                                            |
-| `targetfile`         | Output path (parent directories are created, existing files overwritten) or `None` to return the rendered string. |
-| `template_file`      | Optional path to a custom UTF-8 Jinja template (defaults to the packaged `model.any.jinja`).                      |
-| `prepfunc`           | Optional callable converting `data` into the template context (`scalar_data`, `fourier_data`).                    |
-| `create_human_model` | Wrap the output in a standalone AMMR human-model scaffold when `True` (default `False`).                          |
-| `ammr_version`       | Optional `(major, minor, patch)` tuple passed to the template.                                                    |
+| Argument           | Meaning                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data`             | Flat `dict[str, float]` mapping parameter/coefficient names to values.                                                                      |
+| `targetfile`       | Output path (parent directories are created, existing files overwritten) or `None` to return the rendered string without writing any files. |
+| `template_file`    | Optional path to a custom UTF-8 Jinja template (defaults to the packaged `model.any.jinja`).                                                |
+| `prepfunc`         | Optional callable converting `data` into the template context (`scalar_data`, `fourier_data`).                                              |
+| `create_main_file` | Also write a companion `sillywalk.main.any` next to `targetfile` that loads an AMMR human model and includes `targetfile` (default `True`). |
+| `ammr_version`     | Optional `(major, minor, patch)` tuple passed to the templates.                                                                             |
 
-Returns `None` when writing a file, or the rendered text when
-`targetfile=None`:
+Returns `None` when writing files, or the rendered include text when
+`targetfile=None`. Raises `ValueError` if `create_main_file=True` and
+`targetfile` is named `sillywalk.main.any`.
 
 ```python
 data = coefficients.row(0, named=True)
