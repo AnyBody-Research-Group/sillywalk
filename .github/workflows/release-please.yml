@@ -1,0 +1,210 @@
+name: Release Please
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release-as:
+        description: Optional explicit SemVer (e.g. "1.4.0") or bump keyword ("patch", "minor", "major") — opens/updates the Release PR without cutting a release.
+        type: string
+        required: false
+        default: ""
+
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release-created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      tag-name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Check out repository
+        if: ${{ inputs.release-as != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Resolve release-as version
+        id: resolve
+        if: ${{ inputs.release-as != '' }}
+        shell: python
+        env:
+          INPUT_RELEASE_AS: ${{ inputs.release-as }}
+        run: |
+          import json
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          SEMVER_CORE_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
+          STRICT_SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
+
+
+          def parse_core(raw: str) -> tuple[int, int, int] | None:
+              match = SEMVER_CORE_RE.match(raw.strip())
+              if not match:
+                  return None
+              return int(match.group(1)), int(match.group(2)), int(match.group(3))
+
+
+          def read_manifest_version() -> str:
+              data = json.loads(
+                  Path(".release-please-manifest.json").read_text(encoding="utf-8")
+              )
+              value = data.get(".")
+              if isinstance(value, str) and parse_core(value) is not None:
+                  return value.strip()
+              return "0.0.0"
+
+
+          def bump_version(current: str, bump: str) -> str:
+              major, minor, patch = parse_core(current) or (0, 0, 0)
+              if bump == "patch":
+                  return f"{major}.{minor}.{patch + 1}"
+              if bump == "minor":
+                  return f"{major}.{minor + 1}.0"
+              if bump == "major":
+                  return f"{major + 1}.0.0"
+              raise ValueError(f"Unsupported bump keyword: {bump}")
+
+
+          def main() -> int:
+              raw = os.environ.get("INPUT_RELEASE_AS", "").strip()
+              keyword = raw.lower()
+              if keyword in {"patch", "minor", "major"}:
+                  current = read_manifest_version()
+                  resolved = bump_version(current, keyword)
+                  print(f"Resolved release-as '{raw}' from {current} -> {resolved}")
+              else:
+                  candidate = raw.removeprefix("v")
+                  if not STRICT_SEMVER_RE.fullmatch(candidate):
+                      print(
+                          f"::error::Invalid release-as value '{raw}'. "
+                          "Expected SemVer (e.g. '1.4.0', '1.4.0-rc.1') "
+                          "or a bump keyword ('patch', 'minor', 'major').",
+                          file=sys.stderr,
+                      )
+                      return 1
+                  resolved = candidate
+                  print(f"Resolved explicit release-as version: {resolved}")
+
+              output_path = os.environ.get("GITHUB_OUTPUT")
+              if output_path:
+                  with Path(output_path).open("a", encoding="utf-8") as fh:
+                      fh.write(f"release_as={resolved}\n")
+              return 0
+
+
+          sys.exit(main())
+
+      - name: Run Release Please
+        id: release
+        if: ${{ inputs.release-as == '' }}
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Run Release Please (manifest release-as override)
+        if: ${{ inputs.release-as != '' }}
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ steps.resolve.outputs.release_as }}
+        run: |
+          set -euo pipefail
+          RP_DIR="${RUNNER_TEMP}/rp"
+          mkdir -p "${RP_DIR}"
+          npm --prefix "${RP_DIR}" install --no-audit --no-fund --silent release-please@17.6.0
+          NODE_PATH="${RP_DIR}/node_modules" node - <<'JS'
+          const fs = require('node:fs');
+          const { GitHub, Manifest } = require('release-please');
+
+          async function main() {
+            const [owner, repo] = (process.env.GITHUB_REPOSITORY || '').split('/');
+            if (!owner || !repo) {
+              throw new Error(`Invalid GITHUB_REPOSITORY: ${process.env.GITHUB_REPOSITORY || ''}`);
+            }
+
+            const apiUrl = process.env.GITHUB_API_URL || 'https://api.github.com';
+            const graphqlUrl =
+              (process.env.GITHUB_GRAPHQL_URL || '').replace(/\/graphql$/, '') ||
+              'https://api.github.com';
+            const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com';
+            const targetVersion = process.env.TARGET_VERSION;
+
+            const github = await GitHub.create({
+              owner,
+              repo,
+              token: process.env.GITHUB_TOKEN,
+              apiUrl,
+              graphqlUrl,
+            });
+
+            const manifest = await Manifest.fromManifest(
+              github,
+              github.repository.defaultBranch,
+              'release-please-config.json',
+              '.release-please-manifest.json'
+            );
+
+            manifest.repositoryConfig['.'].releaseAs = targetVersion;
+
+            // Intentionally ONLY create/update the Release PR — never call createReleases().
+            const prs = (await manifest.createPullRequests()).filter(Boolean);
+            const pr = prs[0];
+            const prUrl = pr && pr.number ? `${serverUrl}/${owner}/${repo}/pull/${pr.number}` : '';
+
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              const lines = [
+                `### Release Please override (\`${targetVersion}\`)`,
+                '',
+                `- Requested version: \`${targetVersion}\``,
+                prUrl
+                  ? `- Release PR: [#${pr.number}](${prUrl}) — merge this PR to cut the release.`
+                  : '- Release PR: no PR created or updated (check whether an untagged merged release PR is pending or there are no releasable commits).',
+                '',
+              ];
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`, 'utf8');
+            }
+
+            console.log(
+              prUrl
+                ? `Opened/updated Release Please PR for ${targetVersion}: ${prUrl}`
+                : `Release Please override completed for ${targetVersion}, but no PR was created or updated.`
+            );
+          }
+
+          main().catch((err) => {
+            console.error(`::error::Release Please manifest override failed: ${err.message || err}`);
+            process.exit(1);
+          });
+          JS
+
+  # Chained directly in the same workflow because tags/releases created with
+  # GITHUB_TOKEN do not trigger `on: push: tags:` workflows.
+  publish:
+    name: Build and publish release
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release-created == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.release-please.outputs.tag-name }}
+      publish: true
