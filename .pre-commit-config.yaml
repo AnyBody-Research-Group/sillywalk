@@ -1,4 +1,4 @@
-exclude: ^(\.copier-answers\.yml)|.pixi$
+exclude: ^(\.copier-answers\.yml|CHANGELOG\.md)|.pixi$
 repos:
   - repo: local
     hooks:
