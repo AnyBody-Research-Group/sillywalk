@@ -1,4 +1,4 @@
-exclude: ^(\.copier-answers\.yml)|.pixi$
+exclude: ^(\.copier-answers\.yml|CHANGELOG\.md)|.pixi$
 repos:
   - repo: local
     hooks:
@@ -37,7 +37,7 @@ repos:
         language: system
         types: [text]
         files: \.(md|yml|yaml)$
-        exclude: ^(paper|CHANGELOG)\.md$
+        exclude: ^paper\.md$
       # taplo
       - id: taplo
         name: taplo
