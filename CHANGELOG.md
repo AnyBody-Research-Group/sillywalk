@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0](https://github.com/AnyBody-Research-Group/sillywalk/compare/1.3.0...2.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* write companion sillywalk.main.any instead of create_human_model ([#40](https://github.com/AnyBody-Research-Group/sillywalk/issues/40))
+
+### Features
+
+* write companion sillywalk.main.any instead of create_human_model ([#40](https://github.com/AnyBody-Research-Group/sillywalk/issues/40)) ([0747e92](https://github.com/AnyBody-Research-Group/sillywalk/commit/0747e92608f98ee8db8e4a8333ec8a862eb57275))
+
 ## [Unreleased]
 
 - **Added:** JOSS paper (`paper.md`, `paper.bib`), Zensical documentation site (`docs/`), offline synthetic example (`examples/synthetic_workflow.py`), `CONTRIBUTING.md`, `CITATION.cff`, and GitHub issue templates.
